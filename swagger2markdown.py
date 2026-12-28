@@ -2,7 +2,28 @@ __version__ = "0.1.10"
 
 
 import argparse, json, os.path, sys
-import jinja2, requests
+import jinja2, requests, yaml
+
+
+def load_spec(location):
+    try:
+        with open(location, encoding="utf8") as source:
+            text = source.read()
+    except OSError:
+        try:
+            text = requests.get(location).content.decode("utf-8-sig")
+        except requests.exceptions.MissingSchema:
+            sys.exit('Please specify the URL with schema, e.g. "http://"')
+        except requests.exceptions.ConnectionError:
+            sys.exit("No Swagger file found.")
+
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        data = yaml.safe_load(text)
+    if not isinstance(data, dict):
+        sys.exit("Expected a Swagger object in {}".format(location))
+    return data
 
 
 def main():
@@ -11,14 +32,14 @@ def main():
     parser.add_argument(
         "-i", "--input",
         default="swagger.json",
-        help="path to or URL of the Swagger JSON file (default: swagger.json)",
+        help="path to or URL of the Swagger JSON or YAML file (default: swagger.json)",
         metavar="SWAGGER_LOCATION"
     )
 
     parser.add_argument(
         "-a", "--additional",
         default=None,
-        help="path to or URL of an complementary Swagger JSON file",
+        help="path to or URL of a complementary Swagger JSON or YAML file",
         metavar="SWAGGER_LOCATION"
     )
 
@@ -44,31 +65,10 @@ def main():
 
     args = parser.parse_args()
 
-    print("Parsing Swagger JSON... ", end="")
+    print("Parsing Swagger... ", end="")
 
-    try:
-        swagger_data = json.load(open(args.input, encoding="utf8"))
-
-    except (FileNotFoundError, OSError):
-        try:
-            swagger_data = requests.get(args.input).json()
-        except requests.exceptions.MissingSchema:
-            sys.exit('Please specify the URL with schema, e.g. "http://"')
-        except requests.exceptions.ConnectionError:
-            sys.exit("No Swagger file found.")
-
-    if args.additional:
-        try:
-            additional_data = json.load(open(args.additional, encoding="utf8"))
-        except (FileNotFoundError, OSError):
-            try:
-                additional_data = requests.get(args.additional).json()
-            except requests.exceptions.MissingSchema:
-                sys.exit('Please specify the URL with schema, e.g. "http://"')
-            except requests.exceptions.ConnectionError:
-                sys.exit("No Swagger file found.")
-    else:
-        additional_data = {}
+    swagger_data = load_spec(args.input)
+    additional_data = load_spec(args.additional) if args.additional else {}
 
     swagger_data = {**additional_data, **swagger_data}
 

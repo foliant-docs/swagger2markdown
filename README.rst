@@ -5,7 +5,7 @@ swagger2markdown
 Swagger_ is an open specification for documenting REST APIs in JSON or YAML.
 Imperfect as it is, it's de facto a standard for many API developers.
 
-This extension lets you render your swagger.json file as a Markdown document.
+This extension lets you render your JSON or YAML Swagger file as a Markdown document.
 You can customize the output by providing your own Jinja2_ template.
 
 .. _Swagger: http://swagger.io/
